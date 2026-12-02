@@ -1,0 +1,36 @@
+{
+  "name": "shopaholic",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "netlify dev",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "node --test --test-force-exit tests/*.test.ts",
+    "typecheck": "tsc -b",
+    "invite": "node scripts/invite.ts",
+    "demo": "node scripts/demo.ts"
+  },
+  "dependencies": {
+    "@fontsource/space-grotesk": "^5.3.0",
+    "@fontsource/space-mono": "^5.3.0",
+    "@fontsource/syne": "^5.3.0",
+    "@netlify/blobs": "^11.1.12",
+    "@netlify/database": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@netlify/database-dev": "^1.0.2",
+    "@netlify/functions": "^6.1.2",
+    "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "pg": "^8.23.1",
+    "typescript": "5.8",
+    "vite": "^6.4.6"
+  }
+}
