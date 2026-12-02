@@ -7,11 +7,11 @@ import { go, Link } from './router'
 
 const Logo = ({ as: Tag = 'h1' }: { as?: 'h1' | 'p' }) => <Tag className="logo">Shopaholic</Tag>
 
-function Shell({ children, scene, dock = true }: { children: ReactNode; scene: ReactNode; dock?: boolean }) {
+function Shell({ children, scene, dock = true, wide = false }: { children: ReactNode; scene: ReactNode; dock?: boolean; wide?: boolean }) {
   return (
     <div className="app">
       {scene}
-      <main className="screen">{children}</main>
+      <main className={`screen${wide ? ' wide' : ''}`}>{children}</main>
       {dock && <Dock />}
     </div>
   )
@@ -136,7 +136,7 @@ export function Wishlist() {
   const onSale = (items ?? []).filter((item) => saleOff(item) !== null).length
 
   return (
-    <Shell scene={<Scene seed={7} />}>
+    <Shell wide scene={<Scene seed={7} />}>
       <header className="list-head">
         <Logo />
         {items && (
@@ -222,12 +222,16 @@ export function ItemPage({ id }: { id: string }) {
 
   const off = saleOff({ ...item, highCents: Math.max(0, ...(item.history ?? []).map((h) => h.priceCents)) || null })
   return (
-    <Shell scene={<Scene seed={11} lava={[0.05, 0.15, 0.95, 0.95]} sun="bottom" />}>
+    <Shell wide scene={<Scene seed={11} lava={[0.05, 0.15, 0.95, 0.95]} sun="bottom" />}>
+      <div className="item-layout">
+      <div className="item-art">
       <Link to="/" className="mono back">← Wishlist</Link>
       <Portal item={item} big badge={off !== null ? <span className="chip sale">−{off}%</span> : undefined}>
         <h1 className="name big">{item.title}</h1>
         <p className="mono center">{item.store}</p>
       </Portal>
+      </div>
+      <div className="item-info">
 
       <dl className="readout">
         <div><dt className="mono">Price</dt><dd className="price">{item.priceCents !== null ? money(item.priceCents, item.currency) : '—'}</dd></div>
@@ -269,6 +273,8 @@ export function ItemPage({ id }: { id: string }) {
         <button className="btn ghost" onClick={remove}>Remove</button>
       </div>
       <p className="hint center">To check the price, open it in the store and share it to Shopaholic again.</p>
+      </div>
+      </div>
     </Shell>
   )
 }

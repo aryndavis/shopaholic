@@ -26,25 +26,27 @@ export type SunSpot = 'corner' | 'bottom' | 'none'
 
 /** `lava` is the box the blobs wander in, as fractions of the screen: [left, top, right, bottom]. */
 export default function Scene({ seed = 7, lava = [0.08, 0.7, 0.92, 0.95], blobs = 6, sun = 'corner' }: { seed?: number; lava?: [number, number, number, number]; blobs?: number; sun?: SunSpot }) {
-  // The drawing keeps the screen's shape, so blobs stay round on any phone.
-  const height = typeof window === 'undefined' ? 2000 : Math.round((1000 * innerHeight) / Math.max(innerWidth, 1))
+  // Drawn in real pixels, so blobs are the same size on a phone and a big monitor. Wider screens get more of them.
+  const width = typeof window === 'undefined' ? 390 : innerWidth
+  const height = typeof window === 'undefined' ? 844 : innerHeight
+  const count = Math.round(blobs * Math.min(3, Math.max(1, width / 520)))
   const shapes = useMemo(() => {
     const rnd = random(seed)
     const [x0, y0, x1, y1] = lava
-    return Array.from({ length: blobs }, () => {
-      const r = 14 + Math.round(rnd() * 12)
-      const points = Array.from({ length: 5 }, () => [Math.round((x0 + rnd() * (x1 - x0)) * 1000), Math.round((y0 + rnd() * (y1 - y0)) * height)] as [number, number])
+    return Array.from({ length: count }, () => {
+      const r = 22 + Math.round(rnd() * 20)
+      const points = Array.from({ length: 5 }, () => [Math.round((x0 + rnd() * (x1 - x0)) * width), Math.round((y0 + rnd() * (y1 - y0)) * height)] as [number, number])
       const dur = 26 + rnd() * 14
-      return { r: r * 2.6, path: loop(points), dur, delay: -rnd() * dur }
+      return { r, path: loop(points), dur, delay: -rnd() * dur }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- compared by value, so new arrays don't restart the lava
-  }, [seed, lava.join(), blobs, height])
+  }, [seed, lava.join(), count, width, height])
 
   return (
     <div className="scene" aria-hidden="true">
       <div className="stars" />
       <div className="glow" />
-      <svg className="lava" viewBox={`0 0 1000 ${height}`} preserveAspectRatio="xMidYMid slice">
+      <svg className="lava" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice">
         <defs>
           <radialGradient id="wax" cx=".35" cy=".3" r=".9">
             <stop offset="0" stopColor="#fff8dc" />
@@ -53,7 +55,7 @@ export default function Scene({ seed = 7, lava = [0.08, 0.7, 0.92, 0.95], blobs 
             <stop offset="1" stopColor="#ff6fb8" />
           </radialGradient>
           <filter id="goo" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="14" result="b" />
+            <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="b" />
             <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -11" result="g" />
             <feComposite in="SourceGraphic" in2="g" operator="atop" />
           </filter>

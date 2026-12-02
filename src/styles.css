@@ -39,6 +39,7 @@ a { color: var(--gold) }
 
 .system { position: absolute; width: 200px; height: 170px }
 .system-corner { right: max(0px, calc(50% - 280px)); bottom: 110px }
+@media (min-width: 900px) { .system-corner { right: 24px; bottom: 96px } }
 .system-bottom { left: 50%; margin-left: -100px; bottom: 10px; opacity: .9 }
 .sun { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #fff6d0, var(--gold) 45%, var(--peach)); box-shadow: 0 0 50px rgba(255,209,102,.7);
@@ -159,6 +160,18 @@ input.code { font: 700 26px var(--mono); letter-spacing: .5em; text-align: cente
 .add { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font: 400 30px/1 var(--body); color: #111; text-decoration: none;
   background: radial-gradient(circle at 32% 28%, #fffdf2 0 12%, #ffe39b 26%, #b9741f 52%, #3d1b06 60%, #ffb3cf 74%, #fff3c4 90%);
   box-shadow: 0 0 0 4px #07050b, 0 0 0 5px rgba(255,255,255,.4), 0 0 22px rgba(255,209,102,.7) }
+
+/* ---------- wide screens ---------- */
+@media (min-width: 900px) {
+  .screen.wide { max-width: 1120px; padding-left: 32px; padding-right: 32px }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 26px 22px }
+  .item-layout { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 40px; align-items: start; margin-top: 8px }
+  .item-art { position: sticky; top: 24px }
+  .item-art .portal.big { margin: 10px 0 0; max-width: none }
+  .item-info { padding-top: 34px }
+  .item-info .readout { margin-top: 0 }
+  .item-info .hint { text-align: left }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important }

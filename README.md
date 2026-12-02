@@ -5,6 +5,8 @@ want it, note the size or color, mark gift ideas for people, and see when the pr
 
 ![Wishlist](docs/screenshots/wishlist.png) ![An item](docs/screenshots/item.png) ![Signing in](docs/screenshots/login.png)
 
+![Wishlist on a desktop](docs/screenshots/desktop-wishlist.png)
+
 ## How it works
 
 - **Saving:** paste a link with **+**, or share any store page from Safari with the **Save to Shopaholic** Shortcut
