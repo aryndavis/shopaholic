@@ -1,0 +1,189 @@
+/* Shopaholic: a sunset sky, liquid-gold frames, wandering lava and a little solar system. */
+:root {
+  --gold: #ffd166; --gold-deep: #c9852c; --pink: #ff8fcf; --raspberry: #b0306f; --mint: #8be0c4; --lilac: #c9a7ff;
+  --blue: #8fb7ff; --peach: #ff8a5c; --plum: #2a0f45; --night: #160828; --cream: #fff6e6;
+  --sky: linear-gradient(180deg, #0d0420 0%, #24093f 30%, #5a1468 55%, #b0306f 76%, #ff8a5c 100%);
+  --liquid-gold: linear-gradient(172deg, #fffbe8 0%, #ffe39b 14%, #c9852c 30%, #4a2208 38%, #e8a83e 47%, #fff6d0 55%, #ffc1d9 62%, #a8641e 74%, #fff0bd 88%, #d4922f 100%);
+  --vinyl: radial-gradient(120% 70% at 30% 0%, rgba(255,255,255,.16), transparent 45%), linear-gradient(180deg, #17121f, #07050b);
+  --display: 'Syne', system-ui, sans-serif;
+  --body: 'Space Grotesk', system-ui, sans-serif;
+  --mono: 'Space Mono', ui-monospace, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+html, body { margin: 0; background: var(--night); color: var(--cream); font: 16px/1.45 var(--body); -webkit-text-size-adjust: 100% }
+button, input, textarea { font: inherit; color: inherit }
+a { color: var(--gold) }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+
+.app { position: relative; min-height: 100dvh; background: var(--sky); overflow-x: hidden }
+.app.boot { background: var(--night) }
+.screen { position: relative; z-index: 2; max-width: 560px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 120px) }
+
+/* ---------- the scene ---------- */
+.scene { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden }
+.stars { position: absolute; inset: 0; background:
+  radial-gradient(1.3px 1.3px at 12% 9%, #fff, transparent), radial-gradient(1px 1px at 68% 6%, #fff, transparent),
+  radial-gradient(1.7px 1.7px at 86% 16%, var(--gold), transparent), radial-gradient(1px 1px at 28% 24%, #fff, transparent),
+  radial-gradient(1.3px 1.3px at 55% 33%, #fff, transparent), radial-gradient(1px 1px at 7% 41%, var(--pink), transparent),
+  radial-gradient(1.2px 1.2px at 93% 38%, #fff, transparent), radial-gradient(1px 1px at 40% 14%, var(--mint), transparent) }
+.glow { position: absolute; left: -10%; right: -10%; bottom: 60px; height: 260px;
+  background: radial-gradient(60% 70% at 50% 100%, rgba(255,209,102,.45), rgba(255,143,207,.2) 45%, transparent 75%) }
+.lava { position: absolute; inset: 0; width: 100%; height: 100% }
+.floor { position: absolute; left: -40%; right: -40%; bottom: 0; height: 120px; transform: perspective(240px) rotateX(58deg); transform-origin: bottom;
+  background: repeating-linear-gradient(90deg, rgba(255,143,207,.55) 0 1.5px, transparent 1.5px 46px),
+    repeating-linear-gradient(180deg, rgba(255,143,207,.55) 0 1.5px, transparent 1.5px 26px), linear-gradient(180deg, rgba(42,15,69,.2), var(--plum));
+  animation: roll 2.2s linear infinite }
+@keyframes roll { to { background-position: 0 0, 0 26px, 0 0 } }
+
+.system { position: absolute; width: 200px; height: 170px }
+.system-corner { right: max(0px, calc(50% - 280px)); bottom: 110px }
+@media (min-width: 900px) { .system-corner { right: 24px; bottom: 96px } }
+.system-bottom { left: 50%; margin-left: -100px; bottom: 10px; opacity: .9 }
+.sun { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff6d0, var(--gold) 45%, var(--peach)); box-shadow: 0 0 50px rgba(255,209,102,.7);
+  -webkit-mask: linear-gradient(#000 0 58%, transparent 58%), repeating-linear-gradient(180deg, #000 0 8px, transparent 8px 13px);
+          mask: linear-gradient(#000 0 58%, transparent 58%), repeating-linear-gradient(180deg, #000 0 8px, transparent 8px 13px) }
+.orbit-planet, .orbit-moon { position: absolute; border-radius: 50%; offset-rotate: 0deg; animation: travel linear infinite }
+.orbit-planet { width: 40px; height: 40px; background: radial-gradient(circle at 35% 30%, #fff, var(--lilac) 40%, #4a2a80 85%);
+  offset-path: path("M 20 85 A 80 46 0 1 0 180 85 A 80 46 0 1 0 20 85"); animation-duration: 18s }
+.orbit-moon { width: 16px; height: 16px; background: radial-gradient(circle at 35% 30%, #fff, var(--mint) 45%, #2d7a66 90%);
+  offset-path: path("M 50 85 A 50 70 0 1 1 150 85 A 50 70 0 1 1 50 85"); animation-duration: 11s; animation-direction: reverse }
+.planet-ring { position: absolute; left: -38%; right: -38%; top: 42%; height: 18%; border-radius: 50%; border: 2px solid rgba(255,209,102,.9); transform: rotate(-16deg) }
+@keyframes travel { to { offset-distance: 100% } }
+
+/* ---------- type ---------- */
+.logo { margin: 0; font: 800 clamp(34px, 11vw, 48px)/1 var(--display); letter-spacing: -1.5px;
+  background: var(--liquid-gold); background-size: 100% 220%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px rgba(255,209,102,.4)); animation: pour 6s ease-in-out infinite alternate }
+.title { margin: 14px 0 12px; font: 800 30px/1.05 var(--display); text-transform: uppercase }
+.subtitle { margin: 0 0 8px; font: 800 18px/1.1 var(--display); text-transform: uppercase }
+.mono { margin: 0; font: 400 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #ecdcf7 }
+.mono.pink { color: var(--pink) }
+.center { text-align: center }
+.hint { margin: 10px 0; font-size: 14px; color: #e9d6f3 }
+.big-text { margin: 4px 0 12px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere }
+.error { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: rgba(176,48,111,.35); border: 1px solid var(--pink) }
+.loading { margin-top: 40px }
+.back { display: inline-block; padding: 6px 0; text-decoration: none }
+.led { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; background: var(--mint); box-shadow: 0 0 8px var(--mint) }
+
+/* ---------- wishlist ---------- */
+.list-head { margin: 6px 0 14px }
+.list-head .mono { margin-top: 8px }
+.tabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto }
+.tab { flex: none; padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: rgba(22,8,40,.55); font-weight: 700; font-size: 13px; cursor: pointer }
+.tab[aria-selected="true"] { background: var(--liquid-gold); color: #2a1204; border-color: transparent }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px }
+.grid .bought { opacity: .6 }
+.card-link { display: block; color: inherit; text-decoration: none; border-radius: 160px 160px 18px 18px }
+.empty { text-align: center }
+
+.portal { position: relative; padding: 6px; border-radius: 160px 160px 18px 18px; background: var(--liquid-gold); background-size: 100% 220%;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 14px 28px rgba(0,0,0,.5), 0 0 22px rgba(255,209,102,.35); animation: pour 6s ease-in-out infinite alternate }
+.grid li:nth-child(4n+2) .portal { animation-delay: -1.5s } .grid li:nth-child(4n+3) .portal { animation-delay: -3s } .grid li:nth-child(4n) .portal { animation-delay: -4.5s }
+.chip.out { background: #e9e2f2; color: var(--plum); box-shadow: none }
+@keyframes pour { from { background-position: 50% 0 } to { background-position: 50% 100% } }
+.portal-in { position: relative; border-radius: 154px 154px 14px 14px; padding: 10px 8px 10px; overflow: hidden; background: var(--vinyl);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35) }
+.window { position: relative; aspect-ratio: 1 / .78; border-radius: 120px 120px 8px 8px; display: grid; place-items: center; overflow: hidden }
+.window.big { aspect-ratio: 1 / .82 }
+.window::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(80% 50% at 30% 10%, rgba(255,255,255,.45), transparent 60%); pointer-events: none }
+.window .rays { position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg at 50% 62%, rgba(255,255,255,.34) 0 5deg, transparent 5deg 14deg) }
+.window .waves { position: absolute; inset: 0; background: repeating-radial-gradient(circle at 50% 135%, rgba(255,255,255,.32) 0 5px, transparent 5px 12px) }
+.window img { position: relative; width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(20,0,40,.35)) }
+.window .initial { position: relative; font: 800 52px var(--display); color: rgba(42,15,69,.55) }
+.name { margin: 8px 2px 6px; font: 800 13px/1.15 var(--display); text-transform: uppercase; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.name.big { font-size: 22px; text-align: center; -webkit-line-clamp: 3 }
+.bits { display: flex; justify-content: space-between; align-items: center; padding: 0 2px; gap: 6px }
+.price { font: 700 13px var(--mono); color: var(--gold); text-shadow: 0 0 8px rgba(255,209,102,.7) }
+.want { display: inline-flex; gap: 2px }
+.want i, .rate button { width: 7px; height: 10px; border: 1px solid rgba(255,143,207,.7); transform: skewX(-16deg); background: none; padding: 0 }
+.want i.on, .rate button.on { background: var(--pink); border-color: #ffd0ea; box-shadow: 0 0 6px var(--pink) }
+.chip { position: absolute; z-index: 3; right: 8px; bottom: 8px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 7px; font: 700 9px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #0c1d18; background: var(--mint); box-shadow: 0 0 12px var(--mint) }
+.chip.status { left: 8px; right: auto; background: var(--gold); color: var(--plum); box-shadow: 0 0 12px var(--gold) }
+
+/* ---------- item ---------- */
+.portal.big { margin: 10px auto 0; max-width: 340px }
+.readout { display: grid; grid-template-columns: repeat(3, 1fr); margin: 18px 0 12px; border-radius: 18px; overflow: hidden; background: var(--vinyl); border: 1px solid rgba(255,255,255,.22) }
+.readout div { padding: 10px 12px; border-right: 1px solid rgba(255,255,255,.12) }
+.readout div:last-child { border-right: 0 }
+.readout dd { margin: 4px 0 0; font-weight: 700 }
+.readout .at-store { margin-top: 2px; font: 400 11px var(--mono); color: #e9d6f3 }
+.rate { display: inline-flex; gap: 5px; padding-top: 4px }
+.rate button { width: 16px; height: 18px; cursor: pointer }
+.rate.big button { width: 24px; height: 26px }
+.saved { min-height: 18px; margin: 4px 0 }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+
+/* ---------- panels, forms, buttons ---------- */
+.panel { display: block; margin: 0 0 12px; padding: 14px 16px; border-radius: 20px; background: var(--vinyl); border: 1px solid rgba(255,255,255,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 14px 30px rgba(0,0,0,.4) }
+.panel p { margin: 0 0 10px }
+.note textarea { margin-top: 6px }
+.gift-row { display: grid; gap: 10px }
+.field { display: grid; gap: 6px; margin: 0 0 14px; border: 0; padding: 0 }
+.field legend { padding: 0; margin-bottom: 6px }
+input:not([type="checkbox"]), textarea { width: 100%; padding: 12px 13px; border-radius: 14px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.3); font-size: 16px }
+input::placeholder, textarea::placeholder { color: #a593b6 }
+input.code { font: 700 26px var(--mono); letter-spacing: .5em; text-align: center }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 14px }
+.check input { width: 20px; height: 20px; accent-color: var(--gold) }
+.btn { display: block; width: 100%; padding: 14px; margin-bottom: 10px; border: 0; border-radius: 22px; text-align: center; text-decoration: none; font: 800 15px var(--display); cursor: pointer }
+.btn.gold { color: #2a1204; background: linear-gradient(110deg, #fff3c4 0%, #ffd166 25%, #e3a13a 45%, #fff8dc 52%, #ffd166 60%, #e8a83e 80%, #fff3c4 100%);
+  background-size: 220% 100%; box-shadow: 0 0 0 1px rgba(255,246,208,.8), 0 0 20px rgba(255,209,102,.5); animation: sweep 4s linear infinite }
+.btn.ghost { color: var(--cream); background: var(--vinyl); border: 1px solid rgba(255,255,255,.3) }
+.btn:disabled { opacity: .6; cursor: wait }
+@keyframes sweep { from { background-position: 120% 0 } to { background-position: -120% 0 } }
+.text-btn { display: block; margin: 6px auto 0; background: none; border: 0; color: var(--gold); text-decoration: underline; cursor: pointer; font-size: 14px }
+
+/* ---------- login ---------- */
+.login-hero { padding-top: 24px; text-align: center }
+.profile { display: block; margin: 6px auto 0; filter: drop-shadow(0 0 8px rgba(255,143,207,.5)) drop-shadow(0 0 22px rgba(255,209,102,.3)) }
+.login { margin-top: 8px }
+
+/* ---------- me ---------- */
+.key { display: block; margin: 6px 0 10px; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.45); font: 700 13px var(--mono); overflow-wrap: anywhere }
+.steps { margin: 14px 0 6px; padding-left: 20px }
+.steps li { margin-bottom: 10px }
+.steps code { font: 12px var(--mono); overflow-wrap: anywhere }
+.script { margin: 8px 0; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.45); font: 11px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
+
+.settings { display: grid; gap: 4px }
+.settings .field { margin-bottom: 10px }
+.text-btn.left { margin: 0 0 12px 2px }
+.manual { margin: 6px 0 10px }
+.manual summary { cursor: pointer; font-weight: 700; color: var(--gold) }
+.danger { margin-top: 10px; display: grid; gap: 10px }
+.danger-btn { color: #fff; background: #8a1f4d; box-shadow: 0 0 0 1px rgba(255,143,207,.6) }
+.danger-btn:disabled { opacity: .45; cursor: not-allowed }
+
+/* ---------- dock ---------- */
+.dock { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); width: min(528px, calc(100% - 28px)); transform: translateX(-50%);
+  height: 70px; border-radius: 35px; display: flex; align-items: center; justify-content: space-around; background: var(--vinyl);
+  border: 1px solid rgba(255,255,255,.25); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 10px 24px rgba(0,0,0,.6) }
+.dock-link { display: grid; justify-items: center; gap: 6px; min-width: 52px; padding: 8px 4px; font: 400 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #cfc8de; text-decoration: none }
+.dock-link b { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25) }
+.dock-link[aria-current="page"] { color: #fff }
+.dock-link[aria-current="page"] b { background: var(--liquid-gold); box-shadow: 0 0 10px rgba(255,209,102,.8) }
+.add { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font: 400 30px/1 var(--body); color: #111; text-decoration: none;
+  background: radial-gradient(circle at 32% 28%, #fffdf2 0 12%, #ffe39b 26%, #b9741f 52%, #3d1b06 60%, #ffb3cf 74%, #fff3c4 90%);
+  box-shadow: 0 0 0 4px #07050b, 0 0 0 5px rgba(255,255,255,.4), 0 0 22px rgba(255,209,102,.7) }
+
+/* ---------- wide screens ---------- */
+@media (min-width: 900px) {
+  .screen.wide { max-width: 1120px; padding-left: 32px; padding-right: 32px }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 26px 22px }
+  .item-layout { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 40px; align-items: start; margin-top: 8px }
+  .item-art { position: sticky; top: 24px }
+  .item-art .portal.big { margin: 10px 0 0; max-width: none }
+  .item-info { padding-top: 34px }
+  .item-info .readout { margin-top: 0 }
+  .item-info .hint { text-align: left }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important }
+}
