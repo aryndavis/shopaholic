@@ -1,7 +1,7 @@
 // An item in its gold arched frame. The window behind the product cycles through palette gradients with op-art
 // rays or wave bands, so the list looks hand-assembled.
 import type { ReactNode } from 'react'
-import { imageFor, type Item } from './api'
+import { atTarget, imageFor, saleOff, type Item } from './api'
 
 const WINDOWS = [
   ['#8fb7ff', '#c9a7ff', 'rays'],
@@ -27,6 +27,15 @@ export function Want({ rating, label = true }: { rating: number | null; label?: 
       ))}
     </span>
   )
+}
+
+/** The one status worth calling out on a card, most important first: sold out, a price drop, or your target price. */
+export function Badges({ item }: { item: Item }) {
+  const off = saleOff(item)
+  if (item.inStock === false) return <span className="chip status out">Sold out</span>
+  if (off !== null) return <span className="chip status">−{off}%</span>
+  if (atTarget(item)) return <span className="chip status">Your price</span>
+  return null
 }
 
 export function ItemWindow({ item, big = false, badge }: { item: Item; big?: boolean; badge?: ReactNode }) {

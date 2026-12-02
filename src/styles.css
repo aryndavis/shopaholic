@@ -83,6 +83,7 @@ a { color: var(--gold) }
 .portal { position: relative; padding: 6px; border-radius: 160px 160px 18px 18px; background: var(--liquid-gold); background-size: 100% 220%;
   box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 14px 28px rgba(0,0,0,.5), 0 0 22px rgba(255,209,102,.35); animation: pour 6s ease-in-out infinite alternate }
 .grid li:nth-child(4n+2) .portal { animation-delay: -1.5s } .grid li:nth-child(4n+3) .portal { animation-delay: -3s } .grid li:nth-child(4n) .portal { animation-delay: -4.5s }
+.chip.out { background: #e9e2f2; color: var(--plum); box-shadow: none }
 @keyframes pour { from { background-position: 50% 0 } to { background-position: 50% 100% } }
 .portal-in { position: relative; border-radius: 154px 154px 14px 14px; padding: 10px 8px 10px; overflow: hidden; background: var(--vinyl);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.35) }
@@ -102,7 +103,7 @@ a { color: var(--gold) }
 .want i, .rate button { width: 7px; height: 10px; border: 1px solid rgba(255,143,207,.7); transform: skewX(-16deg); background: none; padding: 0 }
 .want i.on, .rate button.on { background: var(--pink); border-color: #ffd0ea; box-shadow: 0 0 6px var(--pink) }
 .chip { position: absolute; z-index: 3; right: 8px; bottom: 8px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 7px; font: 700 9px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #0c1d18; background: var(--mint); box-shadow: 0 0 12px var(--mint) }
-.chip.sale { left: 8px; right: auto; background: var(--gold); color: var(--plum); box-shadow: 0 0 12px var(--gold) }
+.chip.status { left: 8px; right: auto; background: var(--gold); color: var(--plum); box-shadow: 0 0 12px var(--gold) }
 
 /* ---------- item ---------- */
 .portal.big { margin: 10px auto 0; max-width: 340px }
@@ -148,6 +149,15 @@ input.code { font: 700 26px var(--mono); letter-spacing: .5em; text-align: cente
 .steps li { margin-bottom: 10px }
 .steps code { font: 12px var(--mono); overflow-wrap: anywhere }
 .script { margin: 8px 0; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.45); font: 11px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
+
+.settings { display: grid; gap: 4px }
+.settings .field { margin-bottom: 10px }
+.text-btn.left { margin: 0 0 12px 2px }
+.manual { margin: 6px 0 10px }
+.manual summary { cursor: pointer; font-weight: 700; color: var(--gold) }
+.danger { margin-top: 10px; display: grid; gap: 10px }
+.danger-btn { color: #fff; background: #8a1f4d; box-shadow: 0 0 0 1px rgba(255,143,207,.6) }
+.danger-btn:disabled { opacity: .45; cursor: not-allowed }
 
 /* ---------- dock ---------- */
 .dock { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); width: min(528px, calc(100% - 28px)); transform: translateX(-50%);

@@ -50,3 +50,11 @@ test('fetching refuses private addresses and odd schemes before connecting', asy
   await assert.rejects(safeFetch('ftp://example.com/'), /web links/)
   await assert.rejects(safeFetch('http://example.com:6379/'), /port/)
 })
+
+test('IPv6 forms that hide a private IPv4 address are caught, including after URL parsing', async () => {
+  for (const ip of ['::ffff:7f00:1', '::ffff:a9fe:a9fe', '::7f00:1', '64:ff9b::a00:1', '2002:7f00:1::', '::ffff:192.168.1.1']) assert.ok(isPrivateAddress(ip), ip)
+  assert.ok(!isPrivateAddress('::ffff:808:808'), 'mapped public 8.8.8.8 is fine')
+  for (const raw of ['http://[::ffff:127.0.0.1]/', 'http://[::ffff:169.254.169.254]/latest/', 'http://[64:ff9b::7f00:1]/', 'http://0x7f000001/', 'http://2130706433/']) {
+    await assert.rejects(safeFetch(raw), /public/, raw)
+  }
+})

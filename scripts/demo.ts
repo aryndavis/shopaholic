@@ -26,8 +26,13 @@ const samples = [
 ]
 for (const sample of samples) await saveItem(demo, sample)
 // A price drop, so the sale chip shows.
-const shorts = (await listItems(demo)).find((item) => item.title === 'Big Short, Moss')
-if (shorts) await updateItem(demo, shorts.id, { price: '66' })
+// A price drop, a target price that's been reached, something sold out, and something already bought.
+const byTitle = async (title: string) => (await listItems(demo)).find((item) => item.title === title)!.id
+await updateItem(demo, await byTitle('Big Short, Moss'), { price: '66' })
+await updateItem(demo, await byTitle('Harlem Poster'), { target: '150' })
+await saveItem(demo, { url: 'https://shop.example/chore-coat', title: 'Chore Coat', store: 'KidSuper', priceCents: 42000, rating: 4, inStock: false })
+await saveItem(demo, { url: 'https://shop.example/bag', title: 'Leather Bag', store: 'Lacoste', priceCents: 29500, rating: 3 })
+await updateItem(demo, await byTitle('Leather Bag'), { status: 'bought' })
 
 const images = new Map<string, { body: ArrayBuffer; contentType: string }>()
 const api = createApi({

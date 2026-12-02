@@ -1,12 +1,13 @@
-// Netlify entry point for /api/*: wires the real email, page fetching and image storage into the API.
+// Netlify entry point for /api/*: wires the real email, page fetching and photo storage into the API.
 import type { Context } from '@netlify/functions'
 import { getStore } from '@netlify/blobs'
 import { createApi } from '../lib/api.ts'
 import { sendLoginCode } from '../lib/email.ts'
+import { imageType } from '../lib/images.ts'
 import { parseProductPage } from '../lib/links.ts'
 import { safeFetch } from '../lib/safe-fetch.ts'
 
-const images = () => getStore({ name: 'item-images', consistency: 'strong' })
+const photos = () => getStore({ name: 'item-images', consistency: 'strong' })
 let waitUntil: (promise: Promise<unknown>) => void = () => {}
 
 const handle = createApi({
@@ -18,25 +19,26 @@ const handle = createApi({
   },
   async saveImage(userId, itemId, imageUrl) {
     const file = await safeFetch(imageUrl, { maxBytes: 5_000_000, accept: 'image/*' })
-    if (file.status !== 200 || !/^image\/(jpeg|png|webp|gif|avif)/.test(file.contentType)) return null
+    const type = file.status === 200 ? imageType(file.body) : null
+    if (!type) return null
     const key = `${userId}/${itemId}`
-    await images().set(key, new Uint8Array(file.body).buffer as ArrayBuffer, { metadata: { contentType: file.contentType.split(';')[0] } })
+    await photos().set(key, new Uint8Array(file.body).buffer as ArrayBuffer, { metadata: { contentType: type } })
     return key
   },
   async readImage(key) {
-    const result = await images().getWithMetadata(key, { type: 'arrayBuffer' })
+    const result = await photos().getWithMetadata(key, { type: 'arrayBuffer' })
     if (!result) return null
-    return { body: result.data, contentType: String(result.metadata.contentType ?? 'image/jpeg') }
+    return { body: result.data, contentType: String(result.metadata.contentType) }
   },
   async deleteImage(key) {
-    await images().delete(key)
+    await photos().delete(key)
   },
   waitUntil: (promise) => waitUntil(promise),
 })
 
 export default async (request: Request, context: Context) => {
   waitUntil = (promise) => context.waitUntil(promise)
-  return handle(request)
+  return handle(request, { ip: context.ip })
 }
 
 export const config = { path: '/api/*' }

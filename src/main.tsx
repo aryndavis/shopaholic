@@ -7,9 +7,13 @@ import '@fontsource/space-mono/700.css'
 import './styles.css'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { api } from './api'
+import { api, SIGNED_OUT } from './api'
 import { go, useLocation } from './router'
-import { AddItem, ItemPage, Me, SignIn, Wishlist } from './screens'
+import AddItem from './screens/AddItem'
+import ItemPage from './screens/ItemPage'
+import Me from './screens/Me'
+import SignIn from './screens/SignIn'
+import Wishlist from './screens/Wishlist'
 
 function App() {
   const path = useLocation()
@@ -17,6 +21,9 @@ function App() {
 
   useEffect(() => {
     api.me().then(() => setSignedIn(true), () => setSignedIn(false))
+    const signedOut = () => setSignedIn(false)
+    addEventListener(SIGNED_OUT, signedOut)
+    return () => window.removeEventListener(SIGNED_OUT, signedOut)
   }, [])
 
   if (signedIn === null) return <div className="app boot" />

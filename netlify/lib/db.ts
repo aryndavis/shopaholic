@@ -59,6 +59,14 @@ export function asServer<T>(fn: (q: Query) => Promise<T>): Promise<T> {
   return inTransaction(async () => {}, fn)
 }
 
+/**
+ * Confirms the app can read wishlists as the limited `shopper` role. If the database account Netlify connects with
+ * isn't allowed to switch to it, this fails, and the fix is `GRANT shopper TO <that account>`.
+ */
+export async function checkDatabase(): Promise<void> {
+  await asUser('00000000-0000-0000-0000-000000000000', (q) => q('SELECT count(*) FROM items'))
+}
+
 export async function closeDb() {
   await pool?.end()
   pool = undefined

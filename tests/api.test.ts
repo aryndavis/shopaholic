@@ -22,12 +22,12 @@ const api = createApi({
 })
 
 const ORIGIN = 'https://shopaholic.test'
-function call(path: string, { method = 'GET', body, cookie, headers = {} }: { method?: string; body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) {
+function call(path: string, { method = 'GET', body, cookie, headers = {}, ip = '203.0.113.1' }: { method?: string; body?: unknown; cookie?: string; headers?: Record<string, string>; ip?: string } = {}) {
   return api(new Request(ORIGIN + path, {
     method,
     headers: { origin: ORIGIN, ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }))
+  }), { ip })
 }
 
 // One session per person: codes are limited to 5 an hour, so the tests don't ask for a new one every time.
@@ -168,4 +168,92 @@ test('signing out ends the session', async () => {
   sessions.delete('aryn@example.com')
   await call('/api/auth/logout', { method: 'POST', cookie, body: {} })
   assert.equal((await call('/api/items', { cookie })).status, 401)
+})
+
+test('someone flooding code requests from their network can’t lock you out', async () => {
+  await invite('target@example.com')
+  for (let i = 0; i < 8; i++) await call('/api/auth/code', { method: 'POST', body: { email: 'target@example.com' }, ip: '198.51.100.9' })
+  const fromAttacker = sent.filter((s) => s.email === 'target@example.com').length
+  assert.equal(fromAttacker, 5, 'capped per network')
+  await call('/api/auth/code', { method: 'POST', body: { email: 'target@example.com' }, ip: '203.0.113.50' })
+  const mine = sent.filter((s) => s.email === 'target@example.com').at(-1)!.code
+  const ok = await call('/api/auth/verify', { method: 'POST', body: { email: 'target@example.com', code: mine } })
+  assert.equal(ok.status, 200, 'the real person still gets in from their own network')
+})
+
+test('an earlier code still works after a newer one is requested', async () => {
+  await invite('two@example.com')
+  await call('/api/auth/code', { method: 'POST', body: { email: 'two@example.com' } })
+  const first = sent.at(-1)!.code
+  await call('/api/auth/code', { method: 'POST', body: { email: 'two@example.com' } })
+  assert.equal((await call('/api/auth/verify', { method: 'POST', body: { email: 'two@example.com', code: first } })).status, 200)
+})
+
+test('odd currencies fall back to dollars instead of breaking the list', async () => {
+  const cookie = await signIn('aryn@example.com')
+  const { item } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/euro', title: 'Scarf', price: '40', currency: '€' } })).json()
+  assert.equal(item.currency, 'USD')
+  const page = '<script type="application/ld+json">{"@type":"Product","name":"Bag","offers":{"@type":"Offer","price":"90","priceCurrency":"eur"}}</script>'
+  const { item: bag } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/bag', page } })).json()
+  assert.equal(bag.currency, 'EUR')
+})
+
+test('edits are checked: huge prices, gift fields, statuses and photo links', async () => {
+  const cookie = await signIn('aryn@example.com')
+  const { item } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/edit-me', title: 'Edit me', kind: 'gift', giftFor: 'Mom' } })).json()
+  const patch = (body: unknown) => call(`/api/items/${item.id}`, { method: 'PATCH', cookie, body })
+  assert.equal((await patch({ price: '99999999999' })).status, 400)
+  assert.equal((await patch({ status: ['bought'] })).status, 400)
+  assert.equal((await patch({ imageUrl: 'javascript:alert(1)' })).status, 400)
+  const mine = await (await patch({ kind: 'mine', giftFor: 'Mom' })).json()
+  assert.equal(mine.item.giftFor, null)
+  const edited = await (await patch({ title: 'Better name', store: 'Shop', target: '25', price: '30', imageUrl: 'https://img.test/new.jpg' })).json()
+  assert.equal(edited.item.title, 'Better name')
+  assert.equal(edited.item.targetCents, 2500)
+  assert.equal(edited.item.priceCents, 3000)
+  assert.ok(saved.includes(item.id), 'a new photo link is copied')
+})
+
+test('stock status from the page is kept', async () => {
+  const cookie = await signIn('aryn@example.com')
+  const page = '<script type="application/ld+json">{"@type":"Product","name":"Coat","offers":{"@type":"Offer","price":"500","availability":"https://schema.org/OutOfStock"}}</script>'
+  const { item } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/coat', page } })).json()
+  assert.equal(item.inStock, false)
+})
+
+test('writes without a same-site origin are refused, including opaque ones', async () => {
+  const cookie = await signIn('aryn@example.com')
+  for (const origin of ['null', 'garbage']) {
+    const response = await call('/api/items', { method: 'POST', cookie, body: { url: 'https://x.test' }, headers: { origin } })
+    assert.equal(response.status, 403, origin)
+  }
+  const none = await api(new Request(`${ORIGIN}/api/items`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' }))
+  assert.equal(none.status, 403, 'no origin at all')
+})
+
+test('photos are served locked down', async () => {
+  const cookie = await signIn('aryn@example.com')
+  const { item } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/pic', title: 'Pic', image: 'https://img.test/p.png' } })).json()
+  await new Promise((r) => setTimeout(r, 20))
+  const response = await call(`/api/items/${item.id}/image`, { cookie })
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+  assert.match(response.headers.get('content-security-policy')!, /sandbox/)
+})
+
+test('the database check confirms wishlists are read through the limited role', async () => {
+  assert.equal((await call('/api/health')).status, 200)
+})
+
+test('people can download their data and delete their account', async () => {
+  await invite('leaving@example.com')
+  const cookie = await signIn('leaving@example.com')
+  await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/x', title: 'X', price: '10' } })
+  const data = await (await call('/api/me/export', { cookie })).json()
+  assert.equal(data.items.length, 1)
+  assert.equal(data.items[0].history.length, 1)
+  assert.equal((await call('/api/me', { method: 'DELETE', cookie, body: { confirm: 'wrong@example.com' } })).status, 400)
+  assert.equal((await call('/api/me', { method: 'DELETE', cookie, body: { confirm: 'leaving@example.com' } })).status, 200)
+  assert.equal((await call('/api/items', { cookie })).status, 401)
+  const left = await asServer((q) => q("SELECT * FROM users WHERE email = 'leaving@example.com'"))
+  assert.deepEqual(left, [])
 })

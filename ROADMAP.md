@@ -5,7 +5,11 @@
 - Invite-only sign-in with an emailed 6-digit code
 - Each person's wishlist kept separate by the database itself (Row Level Security), with tests that prove it
 - Save a link (tracking codes stripped) with a name, price, photo, want level (1–5), note, and "for me" or "gift for …"
-- Wishlist with All / For me / Gifts / On sale; item page with price history, notes, "I bought it" and remove
+- Wishlist with All / For me / Gifts / On sale / Bought; chips for price drops, your target price, and sold out
+- Item page: want level, note, target price, gift details, "I bought it", remove, and editing the name, price, store
+  and photo by hand
+- Download your data, or delete your account and everything in it
+- Works on desktop too: more items per row and a side-by-side item page
 - A Safari Share-menu Shortcut that saves the page you're on, including its price; sharing it again records a price check
 - Installable on the iPhone Home Screen
 - The design: a sunset sky with liquid-gold frames, wandering lava and a small orbiting solar system
@@ -25,7 +29,8 @@ open in Safari, through the Shortcut, never by scraping from a server.
   reminders a few weeks before; gift history so nothing repeats. Gift alerts stay vague on the lock screen.
 - **The 2-week digest:** top items, current sales and upcoming gift dates, at most one notification a day.
 - **eBay and Etsy APIs:** their official APIs can check prices and whether a listing has ended, without scraping.
-- **Account deletion and export** from inside the app.
+- **Photo uploads:** add a screenshot from your camera roll when a store's photo can't be read.
+- **Search and sorting** once lists get long, and spotting the same product saved from two different links.
 
 ## Later: measurements and size recommendations
 
