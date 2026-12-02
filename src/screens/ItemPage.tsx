@@ -55,13 +55,12 @@ export default function ItemPage({ id }: { id: string }) {
     )
   }
 
-  const highest = Math.max(0, ...(item.history ?? []).map((h) => h.priceCents)) || null
   return (
     <Shell wide scene={scene}>
       <div className="item-layout">
         <div className="item-art">
           <Link to="/" className="mono back">← Wishlist</Link>
-          <Portal item={item} big badge={<Badges item={{ ...item, highCents: highest }} />}>
+          <Portal item={item} big badge={<Badges item={item} />}>
             <h1 className="name big">{item.title}</h1>
             <p className="mono center">{item.store}</p>
           </Portal>

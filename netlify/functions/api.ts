@@ -17,21 +17,22 @@ const handle = createApi({
     if (page.status !== 200 || !page.contentType.includes('html')) return {}
     return parseProductPage(page.body.toString('utf8'), page.url)
   },
-  async saveImage(userId, itemId, imageUrl) {
+  async saveImage(key, imageUrl) {
     const file = await safeFetch(imageUrl, { maxBytes: 5_000_000, accept: 'image/*' })
     const type = file.status === 200 ? imageType(file.body) : null
-    if (!type) return null
-    const key = `${userId}/${itemId}`
+    if (!type) return false
     await photos().set(key, new Uint8Array(file.body).buffer as ArrayBuffer, { metadata: { contentType: type } })
-    return key
+    return true
   },
   async readImage(key) {
     const result = await photos().getWithMetadata(key, { type: 'arrayBuffer' })
     if (!result) return null
     return { body: result.data, contentType: String(result.metadata.contentType) }
   },
-  async deleteImage(key) {
-    await photos().delete(key)
+  async deleteImages(prefix) {
+    const store = photos()
+    const { blobs } = await store.list({ prefix })
+    await Promise.all(blobs.map((blob) => store.delete(blob.key)))
   },
   async fetchRates() {
     // Free daily rates from open.er-api.com (no account needed); cached for a day by the API.

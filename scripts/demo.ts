@@ -39,9 +39,9 @@ const images = new Map<string, { body: ArrayBuffer; contentType: string }>()
 const api = createApi({
   sendCode: async (email, code) => console.log(`\n  Sign-in code for ${email}: ${code}\n`),
   fetchDetails: async () => ({}),
-  saveImage: async () => null,
+  saveImage: async () => false,
   readImage: async (key) => images.get(key) ?? null,
-  deleteImage: async (key) => void images.delete(key),
+  deleteImages: async (prefix) => [...images.keys()].filter((key) => key.startsWith(prefix)).forEach((key) => images.delete(key)),
   fetchRates: async () => ({ USD: 1, EUR: 0.92, GBP: 0.79, JPY: 155, CAD: 1.37 }),
   waitUntil: (p) => void p.catch(() => {}),
 })

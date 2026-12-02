@@ -10,10 +10,11 @@ before(async () => ({ stop } = await startDb()))
 after(() => stop())
 
 test('codes and symbols become currencies; anything unclear stays unknown', () => {
-  for (const [value, code] of [['eur', 'EUR'], [' GBP ', 'GBP'], ['€', 'EUR'], ['£40', 'GBP'], ['US$ 12', 'USD'], ['C$30', 'CAD'], ['A$', 'AUD'], ['¥1200', 'JPY'], ['$5', 'USD'], ['40 zł', 'PLN']] as const) {
+  for (const [value, code] of [['eur', 'EUR'], [' GBP ', 'GBP'], ['€', 'EUR'], ['£40', 'GBP'], ['US$ 12', 'USD'], ['C$30', 'CAD'], ['A$', 'AUD'], ['$5', 'USD'], ['5$', 'USD'], ['40 zł', 'PLN'], ['jpy', 'JPY']] as const) {
     assert.equal(readCurrency(value), code, value)
   }
-  for (const value of ['XX', 'dollars?', '', 40, undefined]) assert.equal(readCurrency(value), null, String(value))
+  // Shared symbols ("kr" is Swedish, Danish, Norwegian and Icelandic; "¥" is yen and yuan) are never guessed.
+  for (const value of ['XX', 'dollars?', '', 'kr 499', '¥1200', 40, undefined]) assert.equal(readCurrency(value), null, String(value))
 })
 
 test('conversion uses units per dollar and gives up when it can’t', () => {

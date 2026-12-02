@@ -87,22 +87,22 @@ export async function saveItem(userId: string, input: SaveInput): Promise<{ item
            RETURNING ${COLUMNS}`,
           [url, fields.title, fields.store, price, fields.currency, fields.inStock, fields.image, fields.rating, fields.kind, giftFor, fields.note],
         )
-    if (price !== null) await q('INSERT INTO price_history (item_id, price_cents) VALUES ($1, $2)', [item.id, price])
+    if (price !== null) await q('INSERT INTO price_history (item_id, price_cents, currency) VALUES ($1, $2, $3)', [item.id, price, item.currency])
     return { item, created: !existing }
   })
 }
 
+// The highest price seen in the item's current currency, so a drop is never a currency change in disguise.
+const HIGH = `(SELECT max(h.price_cents) FROM price_history h WHERE h.item_id = items.id AND h.currency IS NOT DISTINCT FROM items.currency) AS "highCents"`
+
 /** Everything except removed items, best first; bought items sink to the bottom. */
 export async function listItems(userId: string): Promise<Item[]> {
-  return asUser(userId, (q) =>
-    q<Item>(`SELECT ${COLUMNS}, (SELECT max(h.price_cents) FROM price_history h WHERE h.item_id = items.id) AS "highCents"
-             FROM items WHERE status <> 'archived' ORDER BY (status = 'bought'), rating DESC NULLS LAST, created_at DESC`),
-  )
+  return asUser(userId, (q) => q<Item>(`SELECT ${COLUMNS}, ${HIGH} FROM items WHERE status <> 'archived' ORDER BY (status = 'bought'), rating DESC NULLS LAST, created_at DESC`))
 }
 
 export async function getItem(userId: string, id: string): Promise<Item | null> {
   return asUser(userId, async (q) => {
-    const [item] = await q<Item>(`SELECT ${COLUMNS} FROM items WHERE id = $1`, [id])
+    const [item] = await q<Item>(`SELECT ${COLUMNS}, ${HIGH} FROM items WHERE id = $1`, [id])
     if (!item) return null
     item.history = await q('SELECT price_cents AS "priceCents", checked_at AS "checkedAt" FROM price_history WHERE item_id = $1 ORDER BY checked_at', [id])
     return item
@@ -155,18 +155,24 @@ export async function updateItem(userId: string, id: string, changes: Record<str
   return asUser(userId, async (q) => {
     const [item] = await q<Item>(`UPDATE items SET ${assignments.join(', ')} WHERE id = $1 RETURNING ${COLUMNS}`, [id, ...sets.map(([, value]) => value)])
     if (!item) return null
-    if (price !== undefined && price !== null) await q('INSERT INTO price_history (item_id, price_cents) VALUES ($1, $2)', [id, price])
+    if (price !== undefined && price !== null) await q('INSERT INTO price_history (item_id, price_cents, currency) VALUES ($1, $2, $3)', [id, price, item.currency])
     return { item, newImage: 'imageUrl' in changes && Boolean(item.imageUrl) }
   })
 }
 
-export async function setImageKey(userId: string, id: string, key: string) {
-  await asUser(userId, (q) => q('UPDATE items SET image_key = $2 WHERE id = $1', [id, key]))
+/** Where an item's photo is stored. Fixed per item, so a photo can always be found and deleted. */
+export const photoKey = (userId: string, itemId: string) => `${userId}/${itemId}`
+
+/** Records that the photo was copied. False when the item was deleted meanwhile, so the copy can be removed. */
+export async function setImageKey(userId: string, id: string, key: string): Promise<boolean> {
+  const rows = await asUser(userId, (q) => q('UPDATE items SET image_key = $2 WHERE id = $1 RETURNING id', [id, key]))
+  return rows.length > 0
 }
 
-export async function deleteItem(userId: string, id: string): Promise<{ imageKey: string | null } | null> {
-  const [row] = await asUser(userId, (q) => q<{ imageKey: string | null }>('DELETE FROM items WHERE id = $1 RETURNING image_key AS "imageKey"', [id]))
-  return row ?? null
+/** Deletes an item. True when it existed. */
+export async function deleteItem(userId: string, id: string): Promise<boolean> {
+  const rows = await asUser(userId, (q) => q('DELETE FROM items WHERE id = $1 RETURNING id', [id]))
+  return rows.length > 0
 }
 
 /** Everything a person has saved, for "Download my data". */
@@ -178,12 +184,6 @@ export async function exportItems(userId: string) {
     )
     return items.map((item) => ({ ...item, imageKey: undefined, history: history.filter((h) => h.itemId === item.id).map(({ itemId: _, ...h }) => h) }))
   })
-}
-
-/** The keys of every saved photo, so they can be deleted with the account. */
-export async function imageKeys(userId: string): Promise<string[]> {
-  const rows = await asUser(userId, (q) => q<{ key: string }>('SELECT image_key AS key FROM items WHERE image_key IS NOT NULL'))
-  return rows.map((row) => row.key)
 }
 
 function safeImageUrl(value: unknown): string | null {

@@ -19,7 +19,8 @@ want it, note the size or color, mark gift ideas for people, and see when the pr
 - **Deals:** a card says **−15%** when the price drops below the highest seen, **Your price** when it reaches the
   target you set, and **Sold out** when the store says so. **On sale** lists them; **Bought** keeps what you bought.
 - **Other currencies:** an item keeps the store's real price (say €40) and shows about what it is in dollars (≈ $43),
-  using free daily rates from open.er-api.com. A currency that can't be read is shown as unknown, never guessed.
+  using free daily rates from open.er-api.com. A bare "$" means US dollars; symbols several currencies share ("kr", "¥")
+  and anything else unclear are shown as unknown, never guessed.
 - **Your data:** download everything as a file, or delete your account and all of it, from **Me**.
 - **Privacy:** each person's wishlist is separated by the database itself. Every wishlist query runs as a limited
   Postgres role with Row Level Security, so one person can't see another's items even if a query forgets to filter.

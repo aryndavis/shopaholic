@@ -13,12 +13,12 @@ export const CODE_MINUTES = 10
  * email can't use up your codes from their own connection and lock you out.
  */
 export const LIMITS = {
-  attemptsPerCode: 5,
   codesPerEmailAndNetworkPerHour: 5,
   codesPerNetworkPerHour: 20,
   codesPerEmailPerDay: 30,
-  // At most this many wrong guesses for one email in a day, so guessing a 6-digit code stays out of reach.
-  wrongGuessesPerEmailPerDay: 25,
+  // Wrong guesses allowed per email from one network in a day: enough for typos, far too few to guess a 6-digit
+  // code, and counted per network so someone else's guessing never blocks your own correct code.
+  wrongGuessesPerEmailAndNetworkPerDay: 25,
 }
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -40,7 +40,8 @@ export async function requestCode(rawEmail: string, ip: string): Promise<{ email
   const network = networkHash(ip)
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   return asServer(async (q) => {
-    const [user] = await q<{ id: string }>('SELECT id FROM users WHERE email = $1', [email])
+    // Locking the person's row makes simultaneous requests wait their turn, so limits can't be raced.
+    const [user] = await q<{ id: string }>('SELECT id FROM users WHERE email = $1 FOR UPDATE', [email])
     if (!user) return null
     const [counts] = await q<{ pair: number; network: number; day: number }>(
       `SELECT count(*) FILTER (WHERE user_id = $1 AND ip_hash = $2 AND created_at > now() - interval '1 hour')::int AS pair,
@@ -60,27 +61,22 @@ export async function requestCode(rawEmail: string, ip: string): Promise<{ email
 }
 
 /** Checks a code against the email's unexpired codes. Returns a new session token (for the cookie) or null. */
-export async function verifyCode(rawEmail: string, rawCode: string): Promise<string | null> {
+export async function verifyCode(rawEmail: string, rawCode: string, ip: string): Promise<string | null> {
   const email = normalizeEmail(rawEmail)
   const code = rawCode.replace(/\D/g, '')
   if (!EMAIL.test(email) || code.length !== 6) return null
+  const network = networkHash(ip)
   return asServer(async (q) => {
-    const [user] = await q<{ id: string; wrong: number }>(
-      `SELECT u.id, COALESCE((SELECT sum(attempts) FROM login_codes WHERE user_id = u.id AND created_at > now() - interval '1 day'), 0)::int AS wrong
-       FROM users u WHERE u.email = $1`,
-      [email],
+    const [user] = await q<{ id: string }>('SELECT id FROM users WHERE email = $1 FOR UPDATE', [email])
+    if (!user) return null
+    const [{ wrong }] = await q<{ wrong: number }>(
+      "SELECT count(*)::int AS wrong FROM login_failures WHERE user_id = $1 AND ip_hash = $2 AND at > now() - interval '1 day'",
+      [user.id, network],
     )
-    if (!user || user.wrong >= LIMITS.wrongGuessesPerEmailPerDay) return null
-    const active = await q<{ id: string; code_hash: string }>(
-      `SELECT id, code_hash FROM login_codes WHERE user_id = $1 AND used_at IS NULL AND expires_at > now() AND attempts < $2
-       ORDER BY created_at DESC FOR UPDATE`,
-      [user.id, LIMITS.attemptsPerCode],
-    )
-    if (!active.length) return null
-    const match = active.find((row) => sameHash(row.code_hash, codeHash(email, code)))
-    if (!match) {
-      // One wrong guess counts against the newest code.
-      await q('UPDATE login_codes SET attempts = attempts + 1 WHERE id = $1', [active[0].id])
+    if (wrong >= LIMITS.wrongGuessesPerEmailAndNetworkPerDay) return null
+    const active = await q<{ code_hash: string }>('SELECT code_hash FROM login_codes WHERE user_id = $1 AND used_at IS NULL AND expires_at > now()', [user.id])
+    if (!active.some((row) => sameHash(row.code_hash, codeHash(email, code)))) {
+      await q('INSERT INTO login_failures (user_id, ip_hash) VALUES ($1, $2)', [user.id, network])
       return null
     }
     await q('UPDATE login_codes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [user.id])

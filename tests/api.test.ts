@@ -9,15 +9,17 @@ import { startDb } from './helpers.ts'
 let stop: () => Promise<void>
 const sent: { email: string; code: string }[] = []
 const saved: string[] = []
+const deleted: string[] = []
 const api = createApi({
   sendCode: async (email, code) => void sent.push({ email, code }),
-  fetchDetails: async () => ({}),
-  saveImage: async (userId, itemId) => {
-    saved.push(itemId)
-    return `${userId}/${itemId}`
+  // Pretend the server could read this one page, which is in euros.
+  fetchDetails: async (url) => (url.includes('euro-page') ? { title: 'Euro thing', priceCents: 4500, currency: 'EUR' } : {}),
+  saveImage: async (key) => {
+    saved.push(key.split('/')[1])
+    return true
   },
   readImage: async () => ({ body: new TextEncoder().encode('img').buffer as ArrayBuffer, contentType: 'image/png' }),
-  deleteImage: async () => {},
+  deleteImages: async (prefix) => void deleted.push(prefix),
   fetchRates: async () => ({ USD: 1, EUR: 0.8, GBP: 0.5 }),
   waitUntil: (p) => void p,
 })
@@ -60,7 +62,7 @@ test('only invited emails get a code, and the answer is the same either way', as
   assert.match(sent[0].code, /^\d{6}$/)
 })
 
-test('a wrong code fails, a code works once, and five wrong tries lock it', async () => {
+test('a wrong code fails, a code works once, and 25 wrong guesses from a network lock that network out', async () => {
   await signIn('friend@example.com')
   await call('/api/auth/code', { method: 'POST', body: { email: 'friend@example.com' } })
   const { code } = sent.at(-1)!
@@ -73,8 +75,8 @@ test('a wrong code fails, a code works once, and five wrong tries lock it', asyn
 
   await call('/api/auth/code', { method: 'POST', body: { email: 'friend@example.com' } })
   const next = sent.at(-1)!.code
-  for (let i = 0; i < 5; i++) await call('/api/auth/verify', { method: 'POST', body: { email: 'friend@example.com', code: next === '000000' ? '222222' : '000000' } })
-  assert.equal((await call('/api/auth/verify', { method: 'POST', body: { email: 'friend@example.com', code: next } })).status, 401, 'locked after 5 misses')
+  for (let i = 0; i < 25; i++) await call('/api/auth/verify', { method: 'POST', body: { email: 'friend@example.com', code: next === '000000' ? '222222' : '000000' } })
+  assert.equal((await call('/api/auth/verify', { method: 'POST', body: { email: 'friend@example.com', code: next } })).status, 401, 'locked after 25 misses')
 })
 
 test('codes are stored hashed, never in plain text', async () => {
@@ -267,4 +269,51 @@ test('people can download their data and delete their account', async () => {
   assert.equal((await call('/api/items', { cookie })).status, 401)
   const left = await asServer((q) => q("SELECT * FROM users WHERE email = 'leaving@example.com'"))
   assert.deepEqual(left, [])
+})
+
+test('guessing from one network can’t block the right code from another', async () => {
+  await invite('guarded@example.com')
+  await call('/api/auth/code', { method: 'POST', body: { email: 'guarded@example.com' }, ip: '198.51.100.77' })
+  for (let i = 0; i < 30; i++) await call('/api/auth/verify', { method: 'POST', body: { email: 'guarded@example.com', code: '000001' }, ip: '198.51.100.77' })
+  await call('/api/auth/code', { method: 'POST', body: { email: 'guarded@example.com' }, ip: '203.0.113.88' })
+  const code = sent.filter((s) => s.email === 'guarded@example.com').at(-1)!.code
+  assert.equal((await call('/api/auth/verify', { method: 'POST', body: { email: 'guarded@example.com', code }, ip: '198.51.100.77' })).status, 401, 'the guessing network is capped')
+  assert.equal((await call('/api/auth/verify', { method: 'POST', body: { email: 'guarded@example.com', code }, ip: '203.0.113.88' })).status, 200, 'the real person gets in')
+})
+
+test('decimal commas and big-number currencies save correctly', async () => {
+  const cookie = await signIn('aryn@example.com')
+  const save = async (body: Record<string, unknown>) => (await (await call('/api/items', { method: 'POST', cookie, body })).json()).item
+  assert.equal((await save({ url: 'https://shop.test/comma', title: 'Comma', price: '€40,00' })).priceCents, 4000)
+  assert.equal((await save({ url: 'https://shop.test/grouped', title: 'Grouped', price: '€1.234,50' })).priceCents, 123450)
+  const won = await save({ url: 'https://shop.test/won', title: 'Won', price: '₩150,000' })
+  assert.equal(won.priceCents, 15000000)
+  assert.equal(won.currency, 'KRW')
+})
+
+test('a typed price keeps the currency typed, not the page’s', async () => {
+  const cookie = await signIn('aryn@example.com')
+  const { item } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/euro-page', price: '40' } })).json()
+  assert.equal(item.title, 'Euro thing', 'details still come from the page')
+  assert.equal(item.priceCents, 4000)
+  assert.equal(item.currency, 'USD')
+})
+
+test('switching currency doesn’t fake a price drop', async () => {
+  const cookie = await signIn('aryn@example.com')
+  const { item } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/yen', title: 'Yen', price: '15000', currency: 'JPY' } })).json()
+  await call(`/api/items/${item.id}`, { method: 'PATCH', cookie, body: { price: '100' } })
+  const listed = (await (await call('/api/items', { cookie })).json()).items.find((i: { id: string }) => i.id === item.id)
+  assert.equal(listed.currency, 'USD')
+  assert.equal(listed.highCents, 10000, 'only dollar prices count toward the high')
+})
+
+test('deleting an item or an account removes its photos by their fixed place', async () => {
+  await invite('photos@example.com')
+  const cookie = await signIn('photos@example.com')
+  const { item } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/photo', title: 'P', image: 'https://img.test/a.png' } })).json()
+  await call(`/api/items/${item.id}`, { method: 'DELETE', cookie })
+  assert.ok(deleted.some((key) => key.endsWith(`/${item.id}`)))
+  await call('/api/me', { method: 'DELETE', cookie, body: { confirm: 'photos@example.com' } })
+  assert.ok(deleted.some((key) => key.endsWith('/') && item.id), 'the whole account folder')
 })

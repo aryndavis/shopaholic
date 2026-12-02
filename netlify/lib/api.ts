@@ -1,21 +1,22 @@
 // The /api/* routes. Kept free of Netlify specifics (outside services come in through `deps`) so tests can call it
 // directly. Reading order: helpers, then createApi() with its routes grouped by who may call them.
 import * as auth from './auth.ts'
-import { getRates, readCurrency, toHome, type Rates } from './currency.ts'
+import { getRates, HOME, readCurrency, toHome, type Rates } from './currency.ts'
 import { checkDatabase } from './db.ts'
 import { IMAGE_HEADERS } from './images.ts'
 import * as items from './items.ts'
-import { parseProductPage, toCents, type ProductDetails } from './links.ts'
-import { InputError } from './validate.ts'
+import { parseProductPage, type ProductDetails } from './links.ts'
+import { InputError, toCents } from './validate.ts'
 
 export interface Deps {
   sendCode(email: string, code: string): Promise<void>
   /** Best-effort read of a product page from the server (most big stores block this; see ROADMAP). */
   fetchDetails(url: string): Promise<ProductDetails>
-  /** Copies an item's photo into storage so it keeps working if the store changes its page. Returns its key. */
-  saveImage(userId: string, itemId: string, imageUrl: string): Promise<string | null>
+  /** Copies a photo into storage at `key` so it keeps working if the store changes its page. False if it isn't one. */
+  saveImage(key: string, imageUrl: string): Promise<boolean>
   readImage(key: string): Promise<{ body: ArrayBuffer; contentType: string } | null>
-  deleteImage(key: string): Promise<void>
+  /** Deletes every stored photo whose key starts with `prefix` (one item's, or a whole account's). */
+  deleteImages(prefix: string): Promise<void>
   /** Today's exchange rates, as units of each currency per US dollar. */
   fetchRates(): Promise<Rates>
   /** Runs work after the response is sent. */
@@ -71,11 +72,12 @@ function sameSiteWrite(request: Request, url: URL): boolean {
 function detailsFrom(data: Record<string, unknown>): ProductDetails {
   const page = typeof data.page === 'string' ? parseProductPage(data.page.slice(0, 400_000), String(data.url ?? '')) : {}
   const given = (key: string) => (typeof data[key] === 'string' && (data[key] as string).trim() ? (data[key] as string) : undefined)
+  const typed = data.price !== undefined && data.price !== ''
   return {
     title: given('title') ?? page.title,
     // "€40" typed or shared as the price says the currency too.
-    priceCents: (data.price !== undefined && data.price !== '' ? toCents(data.price) : undefined) ?? page.priceCents,
-    currency: given('currency') ?? (typeof data.price === 'string' && readCurrency(data.price) ? data.price : undefined) ?? page.currency,
+    priceCents: (typed ? toCents(data.price) : undefined) ?? page.priceCents,
+    currency: typed ? given('currency') ?? (typeof data.price === 'string' ? readCurrency(data.price) : null) ?? HOME : given('currency') ?? page.currency,
     image: given('image') ?? page.image,
     store: given('store') ?? page.store,
     inStock: page.inStock,
@@ -85,10 +87,16 @@ function detailsFrom(data: Record<string, unknown>): ProductDetails {
 // ---------- the routes ----------
 
 export function createApi(deps: Deps) {
-  const copyImage = (userId: string, item: items.Item) =>
+  /** Copies an item's photo after the response; if the item was deleted in the meantime, the copy goes too. */
+  const copyImage = (userId: string, item: items.Item) => {
+    const key = items.photoKey(userId, item.id)
     deps.waitUntil(
-      deps.saveImage(userId, item.id, item.imageUrl!).then((key) => (key ? items.setImageKey(userId, item.id, key) : undefined)).catch(() => {}),
+      (async () => {
+        if (!(await deps.saveImage(key, item.imageUrl!))) return
+        if (!(await items.setImageKey(userId, item.id, key))) await deps.deleteImages(key)
+      })().catch((error) => console.error('photo copy failed', error)),
     )
+  }
 
   /** Adds each item's price in the home currency, using today's rates. */
   async function withHomePrices<T extends items.Item>(list: T[]): Promise<T[]> {
@@ -123,7 +131,7 @@ export function createApi(deps: Deps) {
     }
     if (path === '/api/auth/verify' && method === 'POST') {
       const { email, code } = await body(request)
-      const token = await auth.verifyCode(String(email ?? ''), String(code ?? ''))
+      const token = await auth.verifyCode(String(email ?? ''), String(code ?? ''), info.ip)
       if (!token) return fail(401, 'That code didn’t work. Check it, or ask for a new one.')
       return json({ ok: true }, 200, { 'set-cookie': sessionCookie(token, auth.SESSION_DAYS * 86_400) })
     }
@@ -152,9 +160,8 @@ export function createApi(deps: Deps) {
     if (path === '/api/me' && method === 'DELETE') {
       const { confirm } = await body(request)
       if (String(confirm ?? '').trim().toLowerCase() !== user.email) return fail(400, 'Type your email to confirm')
-      const photos = await items.imageKeys(user.id)
       await auth.deleteAccount(user.id)
-      deps.waitUntil(Promise.allSettled(photos.map((key) => deps.deleteImage(key))))
+      deps.waitUntil(deps.deleteImages(`${user.id}/`).catch((error) => console.error('photo cleanup failed', error)))
       return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) })
     }
     if (path === '/api/shortcut/key' && method === 'POST') return json({ key: await auth.newShortcutKey(user.id) })
@@ -187,9 +194,8 @@ export function createApi(deps: Deps) {
       return json({ item: (await withHomePrices([result.item]))[0] })
     }
     if (method === 'DELETE') {
-      const removed = await items.deleteItem(user.id, id)
-      if (!removed) return fail(404, 'Not found')
-      if (removed.imageKey) deps.waitUntil(deps.deleteImage(removed.imageKey).catch(() => {}))
+      if (!(await items.deleteItem(user.id, id))) return fail(404, 'Not found')
+      deps.waitUntil(deps.deleteImages(items.photoKey(user.id, id)).catch((error) => console.error('photo cleanup failed', error)))
       return json({ ok: true })
     }
     return fail(404, 'Not found')

@@ -7,29 +7,34 @@ export const HOME = 'USD'
 
 const CODES = new Set(Intl.supportedValuesOf('currency'))
 
-// Symbols stores use instead of a code. Longest first, so "US$" wins over "$".
+// Symbols that name exactly one currency. Longest first, so "US$" wins over "$". Symbols several currencies share
+// ("kr", "¥") aren't here: they stay unknown unless the store also gives a code.
 const SYMBOLS: [symbol: string, code: string][] = [
   ['US$', 'USD'], ['CA$', 'CAD'], ['C$', 'CAD'], ['A$', 'AUD'], ['AU$', 'AUD'], ['NZ$', 'NZD'], ['HK$', 'HKD'], ['S$', 'SGD'],
-  ['R$', 'BRL'], ['MX$', 'MXN'], ['€', 'EUR'], ['£', 'GBP'], ['¥', 'JPY'], ['₹', 'INR'], ['₩', 'KRW'], ['₺', 'TRY'],
-  ['₽', 'RUB'], ['₪', 'ILS'], ['₱', 'PHP'], ['฿', 'THB'], ['₫', 'VND'], ['zł', 'PLN'], ['kr', 'SEK'], ['CHF', 'CHF'], ['$', 'USD'],
+  ['R$', 'BRL'], ['MX$', 'MXN'], ['€', 'EUR'], ['£', 'GBP'], ['₹', 'INR'], ['₩', 'KRW'], ['₺', 'TRY'], ['₽', 'RUB'],
+  ['₪', 'ILS'], ['₱', 'PHP'], ['฿', 'THB'], ['₫', 'VND'], ['zł', 'PLN'], ['CHF', 'CHF'],
 ].sort((a, b) => b[0].length - a[0].length) as [string, string][]
 
 /**
  * The currency a store meant: a 3-letter code ("eur"), or a symbol on its own or in a price ("€", "US$ 40").
- * Returns null when it can't tell, so a price is never labeled with the wrong currency.
+ * A bare "$" means the home currency, since that's what it means to the people using this app. Returns null when it
+ * can't tell, so a price is never labeled with the wrong currency.
  */
 export function readCurrency(value: unknown): string | null {
   if (typeof value !== 'string' || !value.trim()) return null
   const code = value.trim().toUpperCase()
   if (CODES.has(code)) return code
   const symbol = SYMBOLS.find(([s]) => value.includes(s))
-  return symbol ? symbol[1] : null
+  if (symbol) return symbol[1]
+  return /^\s*\$|\$\s*$/.test(value) && !/[A-Z]{1,3}\$/i.test(value) ? HOME : null
 }
 
 /** How many of each currency one US dollar buys, e.g. { EUR: 0.92 }. */
 export type Rates = Record<string, number>
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const RETRY_MS = 10 * 60 * 1000
+let lastFailure = 0
 
 /**
  * Today's rates. Fetched at most once a day and kept in the database; if a fresh fetch fails, yesterday's rates
@@ -38,6 +43,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export async function getRates(fetchRates: () => Promise<Rates>): Promise<Rates | null> {
   const [cached] = await asServer((q) => q<{ per_usd: Rates; fetched_at: Date }>('SELECT per_usd, fetched_at FROM exchange_rates WHERE id = 1'))
   if (cached && Date.now() - new Date(cached.fetched_at).getTime() < DAY_MS) return cached.per_usd
+  // After a failed fetch, wait a while before trying again instead of slowing every request.
+  if (Date.now() - lastFailure < RETRY_MS) return cached?.per_usd ?? null
   try {
     const rates = await fetchRates()
     if (!rates.USD || !rates.EUR) throw new Error('Unexpected rates')
@@ -47,6 +54,7 @@ export async function getRates(fetchRates: () => Promise<Rates>): Promise<Rates 
     return rates
   } catch (error) {
     console.error('exchange rates unavailable', error)
+    lastFailure = Date.now()
     return cached?.per_usd ?? null
   }
 }

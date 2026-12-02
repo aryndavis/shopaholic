@@ -2,6 +2,8 @@
 // Store pages usually block servers (see ROADMAP: Phase 0), so details normally come from the Safari Shortcut,
 // which reads the page the user already has open. parseProductPage is shared by both paths.
 
+import { toCents } from './validate.ts'
+
 // Tracking parameters to drop. Product-defining ones (variant, color, size) are kept.
 const TRACKING = /^(utm_.*|fbclid|gclid|dclid|msclkid|mc_.*|igshid|ref|ref_|ref_src|ls|ga_.*|pro|bes|sts|content_source|organic_search_click|logging_key|_su_rec.*|_skw|itmmeta|hash|itmprp|srsltid|_pos|_sid|_ss|_psq|_v|epik|si|spm|scm|share_.*|campaign.*|click_.*|affiliate.*|aff.*|irclickid|irgwc|ranmid|ransiteid|cjevent|wickedid)$/i
 
@@ -45,13 +47,6 @@ const decode = (text: string) =>
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .trim()
 
-/** "$1,234.50", "1234.5", 1234.5 → 123450 cents. */
-export function toCents(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return Math.round(value * 100)
-  if (typeof value !== 'string') return undefined
-  const match = value.replace(/,/g, '').match(/\d+(?:\.\d{1,2})?/)
-  return match ? Math.round(Number(match[0]) * 100) : undefined
-}
 
 function* walk(node: unknown): Generator<Record<string, unknown>> {
   if (Array.isArray(node)) for (const child of node) yield* walk(child)
@@ -93,7 +88,9 @@ export function parseProductPage(html: string, pageUrl?: string): ProductDetails
   }
   const meta = (name: string) => {
     const tag = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${name.replace(/[:.]/g, '\\$&')}["'][^>]*>`, 'i'))?.[0]
-    const content = tag?.match(/content=["']([^"']*)["']/i)?.[1]
+    // The value runs to the quote that opened it, so "Levi's" keeps its apostrophe.
+    const quoted = tag?.match(/content=(?:"([^"]*)"|'([^']*)')/i)
+    const content = quoted?.[1] ?? quoted?.[2]
     return content ? decode(content) : undefined
   }
   found.title ??= meta('og:title') ?? (html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ? decode(html.match(/<title[^>]*>([^<]*)<\/title>/i)![1]) : undefined)

@@ -1,7 +1,8 @@
 // Run with `npm test`. Link cleaning, reading product details, and keeping fetches off private networks.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cleanUrl, parseProductPage, storeFromUrl, toCents } from '../netlify/lib/links.ts'
+import { cleanUrl, parseProductPage, storeFromUrl } from '../netlify/lib/links.ts'
+import { toCents } from '../netlify/lib/validate.ts'
 import { isPrivateAddress, safeFetch } from '../netlify/lib/safe-fetch.ts'
 
 test('tracking junk is stripped; size, color and variant are kept', () => {
@@ -25,6 +26,10 @@ test('store names and prices read the way people write them', () => {
   assert.equal(toCents('198'), 19800)
   assert.equal(toCents(29.5), 2950)
   assert.equal(toCents('free?'), undefined)
+  assert.equal(toCents('40,00'), 4000, 'a decimal comma')
+  assert.equal(toCents('1.234,56'), 123456)
+  assert.equal(toCents('1,234'), 123400, 'a thousands comma')
+  assert.equal(toCents('₩150,000'), 15000000)
 })
 
 test('product details come from structured data, then meta tags', () => {
@@ -36,6 +41,7 @@ test('product details come from structured data, then meta tags', () => {
   const meta = '<title>Ignored</title><meta property="og:title" content="Big Short"><meta property="og:price:amount" content="78.00"><meta property="og:site_name" content="Babes">'
   assert.deepEqual(parseProductPage(meta), { title: 'Big Short', priceCents: 7800, store: 'Babes' })
   assert.deepEqual(parseProductPage('<script type="application/ld+json">{broken</script><title>Just a title</title>'), { title: 'Just a title' })
+  assert.equal(parseProductPage(`<meta property="og:title" content="Levi's 501 Jeans">`).title, "Levi's 501 Jeans", 'apostrophes survive')
 })
 
 test('private and internal addresses are recognized', () => {
