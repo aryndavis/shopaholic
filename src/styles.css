@@ -111,6 +111,7 @@ a { color: var(--gold) }
 .readout div { padding: 10px 12px; border-right: 1px solid rgba(255,255,255,.12) }
 .readout div:last-child { border-right: 0 }
 .readout dd { margin: 4px 0 0; font-weight: 700 }
+.readout .at-store { margin-top: 2px; font: 400 11px var(--mono); color: #e9d6f3 }
 .rate { display: inline-flex; gap: 5px; padding-top: 4px }
 .rate button { width: 16px; height: 18px; cursor: pointer }
 .rate.big button { width: 24px; height: 26px }

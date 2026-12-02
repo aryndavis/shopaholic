@@ -8,6 +8,7 @@
 - Wishlist with All / For me / Gifts / On sale / Bought; chips for price drops, your target price, and sold out
 - Item page: want level, note, target price, gift details, "I bought it", remove, and editing the name, price, store
   and photo by hand
+- Prices in other currencies keep the store's price and show an approximate dollar price at today's rate
 - Download your data, or delete your account and everything in it
 - Works on desktop too: more items per row and a side-by-side item page
 - A Safari Share-menu Shortcut that saves the page you're on, including its price; sharing it again records a price check
@@ -30,6 +31,7 @@ open in Safari, through the Shortcut, never by scraping from a server.
 - **The 2-week digest:** top items, current sales and upcoming gift dates, at most one notification a day.
 - **eBay and Etsy APIs:** their official APIs can check prices and whether a listing has ended, without scraping.
 - **Photo uploads:** add a screenshot from your camera roll when a store's photo can't be read.
+- **Your own currency:** a per-person home currency for friends outside the US.
 - **Search and sorting** once lists get long, and spotting the same product saved from two different links.
 
 ## Later: measurements and size recommendations

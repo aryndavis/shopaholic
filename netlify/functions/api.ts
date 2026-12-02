@@ -33,6 +33,13 @@ const handle = createApi({
   async deleteImage(key) {
     await photos().delete(key)
   },
+  async fetchRates() {
+    // Free daily rates from open.er-api.com (no account needed); cached for a day by the API.
+    const response = await fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(5000) })
+    const data = await response.json()
+    if (data.result !== 'success') throw new Error('Rates unavailable')
+    return data.rates
+  },
   waitUntil: (promise) => waitUntil(promise),
 })
 

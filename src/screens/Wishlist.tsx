@@ -1,6 +1,6 @@
 // The wishlist: every saved item in a gold frame, with tabs for what's for you, gifts, deals and what you bought.
 import { useEffect, useState } from 'react'
-import { api, atTarget, isDeal, messageFor, money, saleOff, type Item } from '../api'
+import { api, atTarget, isDeal, messageFor, priceText, saleOff, type Item } from '../api'
 import Portal, { Badges, Want } from '../Portal'
 import { go, Link } from '../router'
 import Scene from '../Scene'
@@ -65,7 +65,7 @@ export default function Wishlist() {
               <Portal item={item} badge={<Badges item={item} />}>
                 <h2 className="name">{item.title}</h2>
                 <div className="bits">
-                  <span className="price">{money(item.priceCents, item.currency)}</span>
+                  <span className="price">{priceText(item).main}</span>
                   <Want rating={item.rating} label={false} />
                 </div>
               </Portal>
@@ -82,7 +82,8 @@ function describe(item: Item): string {
   const off = saleOff(item)
   return [
     item.title,
-    item.priceCents !== null && money(item.priceCents, item.currency),
+    priceText(item).main,
+    priceText(item).atStore && `${priceText(item).atStore} at the store`,
     off && `${off}% off`,
     atTarget(item) && 'at your target price',
     item.inStock === false && 'sold out',

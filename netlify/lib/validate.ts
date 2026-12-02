@@ -6,8 +6,6 @@ export class InputError extends Error {}
 /** The most a price can be: $100,000. Keeps typos (and overflow) out of the database. */
 export const MAX_PRICE_CENTS = 10_000_000
 
-const CURRENCIES = new Set(Intl.supportedValuesOf('currency'))
-
 /** Trimmed text up to `max` characters; blank becomes null. */
 export function text(value: unknown, max: number): string | null {
   if (value === undefined || value === null) return null
@@ -28,12 +26,6 @@ export function cents(value: unknown, { isCents = false } = {}): number | null {
   }
   if (result === undefined || !Number.isInteger(result) || result < 0 || result > MAX_PRICE_CENTS) throw new InputError('That price looks off')
   return result
-}
-
-/** A 3-letter currency code that browsers can format; anything else falls back to US dollars. */
-export function currency(value: unknown): string {
-  const code = typeof value === 'string' ? value.trim().toUpperCase() : ''
-  return CURRENCIES.has(code) ? code : 'USD'
 }
 
 export function rating(value: unknown): number | null {

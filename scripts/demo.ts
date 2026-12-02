@@ -31,6 +31,7 @@ const byTitle = async (title: string) => (await listItems(demo)).find((item) => 
 await updateItem(demo, await byTitle('Big Short, Moss'), { price: '66' })
 await updateItem(demo, await byTitle('Harlem Poster'), { target: '150' })
 await saveItem(demo, { url: 'https://shop.example/chore-coat', title: 'Chore Coat', store: 'KidSuper', priceCents: 42000, rating: 4, inStock: false })
+await saveItem(demo, { url: 'https://shop.example/scarf', title: 'Linen Scarf', store: 'Paris shop', priceCents: 4000, currency: 'EUR', rating: 4 })
 await saveItem(demo, { url: 'https://shop.example/bag', title: 'Leather Bag', store: 'Lacoste', priceCents: 29500, rating: 3 })
 await updateItem(demo, await byTitle('Leather Bag'), { status: 'bought' })
 
@@ -41,6 +42,7 @@ const api = createApi({
   saveImage: async () => null,
   readImage: async (key) => images.get(key) ?? null,
   deleteImage: async (key) => void images.delete(key),
+  fetchRates: async () => ({ USD: 1, EUR: 0.92, GBP: 0.79, JPY: 155, CAD: 1.37 }),
   waitUntil: (p) => void p.catch(() => {}),
 })
 

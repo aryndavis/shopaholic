@@ -1,5 +1,6 @@
 // Wishlist items. Every function here runs through asUser(), so Postgres only ever shows the caller's own rows.
 import { asUser } from './db.ts'
+import { HOME, readCurrency } from './currency.ts'
 import { cleanUrl, storeFromUrl, type ProductDetails } from './links.ts'
 import * as check from './validate.ts'
 
@@ -14,7 +15,8 @@ export interface Item {
   imageKey: string | null
   imageUrl: string | null
   priceCents: number | null
-  currency: string
+  /** The store's currency, or null when it couldn't be told. */
+  currency: string | null
   priceCheckedAt: string | null
   targetCents: number | null
   inStock: boolean | null
@@ -28,6 +30,8 @@ export interface Item {
   highCents?: number | null
   /** Every price check, oldest first (single item only). */
   history?: { priceCents: number; checkedAt: string }[]
+  /** The price in the home currency with today's rate, added by the API when it can be converted. */
+  homeCents?: number | null
 }
 
 const COLUMNS = `id, url, title, store, image_key AS "imageKey", image_url AS "imageUrl", price_cents AS "priceCents", currency,
@@ -53,7 +57,8 @@ export async function saveItem(userId: string, input: SaveInput): Promise<{ item
   const fields = {
     title: check.text(input.title, 200) ?? storeFromUrl(url),
     store: check.text(input.store, 80) ?? storeFromUrl(url),
-    currency: check.currency(input.currency),
+    // Unstated currency means the home currency; stated but unreadable means unknown, never a guess.
+    currency: input.currency === undefined ? HOME : readCurrency(input.currency),
     image: input.image ? safeImageUrl(input.image) : null,
     inStock: typeof input.inStock === 'boolean' ? input.inStock : null,
     rating: check.rating(input.rating),
@@ -117,6 +122,8 @@ const EDITABLE: Record<string, (value: unknown, all: Record<string, unknown>) =>
   store: (v) => [['store', check.text(v, 80)]],
   note: (v) => [['note', check.text(v, 2000)]],
   rating: (v) => [['rating', check.rating(v)]],
+  // A price typed by hand is in the home currency.
+  price: (v) => [['price_cents', check.cents(v)], ['currency', HOME]],
   target: (v) => [['target_cents', check.cents(v)]],
   imageUrl: (v) => [['image_url', check.webUrl(v)], ['image_key', null]],
   status: (v) => [['status', check.oneOf<Status>(v, ['wanted', 'bought', 'archived'], 'Unknown status')]],
@@ -136,8 +143,7 @@ export interface UpdateResult {
 
 export async function updateItem(userId: string, id: string, changes: Record<string, unknown>): Promise<UpdateResult | null> {
   const sets: [string, unknown][] = Object.keys(changes).filter((key) => key in EDITABLE).flatMap((key) => EDITABLE[key](changes[key], changes))
-  const price = 'price' in changes ? check.cents(changes.price) : undefined
-  if (price !== undefined) sets.push(['price_cents', price])
+  const price = sets.find(([column]) => column === 'price_cents')?.[1] as number | null | undefined
   if (!sets.length) {
     const item = await getItem(userId, id)
     return item && { item, newImage: false }

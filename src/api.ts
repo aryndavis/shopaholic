@@ -7,7 +7,8 @@ export interface Item {
   imageKey: string | null
   imageUrl: string | null
   priceCents: number | null
-  currency: string
+  /** The store's currency, or null when it couldn't be told. */
+  currency: string | null
   priceCheckedAt: string | null
   targetCents: number | null
   inStock: boolean | null
@@ -19,6 +20,8 @@ export interface Item {
   createdAt: string
   highCents?: number | null
   history?: { priceCents: number; checkedAt: string }[]
+  /** The price in US dollars at today's rate, when it can be converted. */
+  homeCents?: number | null
 }
 
 export class ApiError extends Error {
@@ -71,13 +74,29 @@ export function saleOff(item: Item): number | null {
   return off >= 5 ? off : null
 }
 
-/** Whether the price is at or under the target you set. */
-export const atTarget = (item: Item) => item.priceCents !== null && item.targetCents !== null && item.priceCents <= item.targetCents
+/** Whether the price, in dollars, is at or under the target you set (targets are always in dollars). */
+export function atTarget(item: Item): boolean {
+  const price = item.homeCents ?? (item.currency === 'USD' ? item.priceCents : null)
+  return price !== null && item.targetCents !== null && price <= item.targetCents
+}
 
 /** A deal worth showing under "On sale": a price drop, or at your target price. */
 export const isDeal = (item: Item) => item.status === 'wanted' && (saleOff(item) !== null || atTarget(item))
 
 export const imageFor = (item: Item) => (item.imageKey ? `/api/items/${item.id}/image` : item.imageUrl)
+
+/**
+ * How an item's price reads: in dollars when it can be, "≈" when converted from another currency. `atStore` is the
+ * store's own price, shown alongside a conversion.
+ */
+export function priceText(item: Item): { main: string; atStore?: string } {
+  if (item.priceCents === null) return { main: '' }
+  if (item.currency === 'USD') return { main: money(item.priceCents) }
+  if (!item.currency) return { main: `${(item.priceCents / 100).toFixed(item.priceCents % 100 ? 2 : 0)} (currency unknown)` }
+  const atStore = money(item.priceCents, item.currency)
+  // Converted prices are estimates, so they round to whole dollars.
+  return item.homeCents != null ? { main: `≈ ${money(Math.round(item.homeCents / 100) * 100)}`, atStore } : { main: atStore }
+}
 
 export function money(cents: number | null, currency = 'USD'): string {
   if (cents === null) return ''

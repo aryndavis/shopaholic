@@ -1,7 +1,7 @@
 // One item: its frame, price and want level, your note, gift details, a target price, and editing the details
 // (name, price, store, photo) for stores that couldn't be read automatically.
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, messageFor, money, type Item } from '../api'
+import { api, messageFor, priceText, type Item } from '../api'
 import Portal, { Badges } from '../Portal'
 import { go, Link } from '../router'
 import Scene from '../Scene'
@@ -69,7 +69,11 @@ export default function ItemPage({ id }: { id: string }) {
 
         <div className="item-info">
           <dl className="readout">
-            <div><dt className="mono">Price</dt><dd className="price">{item.priceCents !== null ? money(item.priceCents, item.currency) : '—'}</dd></div>
+            <div>
+              <dt className="mono">Price</dt>
+              <dd className="price">{priceText(item).main || '—'}</dd>
+              {priceText(item).atStore && <dd className="at-store">{priceText(item).atStore} at the store</dd>}
+            </div>
             <div><dt className="mono">Checked</dt><dd>{shortDate(item.priceCheckedAt)}</dd></div>
             <div>
               <dt className="mono">Want</dt>
@@ -90,7 +94,7 @@ export default function ItemPage({ id }: { id: string }) {
 
           <div className="panel settings">
             <label className="field">
-              <span className="mono">Tell me when it’s at or under</span>
+              <span className="mono">Tell me when it’s at or under (US$)</span>
               <input inputMode="decimal" placeholder="$" defaultValue={dollars(item.targetCents)} onBlur={(e) => e.target.value !== dollars(item.targetCents) && change({ target: e.target.value }, 'Target saved')} />
             </label>
             <label className="check">
@@ -140,7 +144,7 @@ function EditDetails({ item, onSave, onCancel }: { item: Item; onSave: (changes:
   return (
     <form className="panel" onSubmit={submit}>
       {field('title', 'Name', { required: true, maxLength: 200 })}
-      {field('price', 'Price', { inputMode: 'decimal', placeholder: '$' })}
+      {field('price', 'Price (US$)', { inputMode: 'decimal', placeholder: '$' })}
       {field('store', 'Store', { maxLength: 80 })}
       {field('imageUrl', 'Photo link', { type: 'url', placeholder: 'https://…' })}
       <div className="row">

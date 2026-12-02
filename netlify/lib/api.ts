@@ -1,6 +1,7 @@
 // The /api/* routes. Kept free of Netlify specifics (outside services come in through `deps`) so tests can call it
 // directly. Reading order: helpers, then createApi() with its routes grouped by who may call them.
 import * as auth from './auth.ts'
+import { getRates, readCurrency, toHome, type Rates } from './currency.ts'
 import { checkDatabase } from './db.ts'
 import { IMAGE_HEADERS } from './images.ts'
 import * as items from './items.ts'
@@ -15,6 +16,8 @@ export interface Deps {
   saveImage(userId: string, itemId: string, imageUrl: string): Promise<string | null>
   readImage(key: string): Promise<{ body: ArrayBuffer; contentType: string } | null>
   deleteImage(key: string): Promise<void>
+  /** Today's exchange rates, as units of each currency per US dollar. */
+  fetchRates(): Promise<Rates>
   /** Runs work after the response is sent. */
   waitUntil(promise: Promise<unknown>): void
 }
@@ -70,8 +73,9 @@ function detailsFrom(data: Record<string, unknown>): ProductDetails {
   const given = (key: string) => (typeof data[key] === 'string' && (data[key] as string).trim() ? (data[key] as string) : undefined)
   return {
     title: given('title') ?? page.title,
+    // "€40" typed or shared as the price says the currency too.
     priceCents: (data.price !== undefined && data.price !== '' ? toCents(data.price) : undefined) ?? page.priceCents,
-    currency: given('currency') ?? page.currency,
+    currency: given('currency') ?? (typeof data.price === 'string' && readCurrency(data.price) ? data.price : undefined) ?? page.currency,
     image: given('image') ?? page.image,
     store: given('store') ?? page.store,
     inStock: page.inStock,
@@ -86,12 +90,20 @@ export function createApi(deps: Deps) {
       deps.saveImage(userId, item.id, item.imageUrl!).then((key) => (key ? items.setImageKey(userId, item.id, key) : undefined)).catch(() => {}),
     )
 
+  /** Adds each item's price in the home currency, using today's rates. */
+  async function withHomePrices<T extends items.Item>(list: T[]): Promise<T[]> {
+    const needsRates = list.some((item) => item.currency && item.currency !== 'USD')
+    const rates = needsRates ? await getRates(deps.fetchRates) : null
+    return list.map((item) => ({ ...item, homeCents: toHome(item.priceCents, item.currency, rates) }))
+  }
+
   async function save(userId: string, data: Record<string, unknown>) {
     let details = detailsFrom(data)
     if (!details.title && typeof data.url === 'string') details = { ...(await deps.fetchDetails(data.url).catch(() => ({}))), ...defined(details) }
     const { item, created } = await items.saveItem(userId, { ...details, url: String(data.url ?? ''), rating: data.rating, kind: data.kind, giftFor: data.giftFor, note: data.note })
     if (!item.imageKey && item.imageUrl) copyImage(userId, item)
-    return json({ item, created }, created ? 201 : 200)
+    const [shown] = await withHomePrices([item])
+    return json({ item: shown, created }, created ? 201 : 200)
   }
 
   async function route(request: Request, path: string, info: RequestInfo): Promise<Response> {
@@ -151,7 +163,7 @@ export function createApi(deps: Deps) {
       return json({ ok: true })
     }
 
-    if (path === '/api/items' && method === 'GET') return json({ items: await items.listItems(user.id) })
+    if (path === '/api/items' && method === 'GET') return json({ items: await withHomePrices(await items.listItems(user.id)) })
     if (path === '/api/items' && method === 'POST') return save(user.id, await body(request))
 
     const match = path.match(/^\/api\/items\/([^/]+)(\/image)?$/)
@@ -166,13 +178,13 @@ export function createApi(deps: Deps) {
     if (image) return fail(404, 'Not found')
     if (method === 'GET') {
       const item = await items.getItem(user.id, id)
-      return item ? json({ item }) : fail(404, 'Not found')
+      return item ? json({ item: (await withHomePrices([item]))[0] }) : fail(404, 'Not found')
     }
     if (method === 'PATCH') {
       const result = await items.updateItem(user.id, id, await body(request))
       if (!result) return fail(404, 'Not found')
       if (result.newImage) copyImage(user.id, result.item)
-      return json({ item: result.item })
+      return json({ item: (await withHomePrices([result.item]))[0] })
     }
     if (method === 'DELETE') {
       const removed = await items.deleteItem(user.id, id)

@@ -18,6 +18,8 @@ want it, note the size or color, mark gift ideas for people, and see when the pr
   and Shortcut keys are stored.
 - **Deals:** a card says **−15%** when the price drops below the highest seen, **Your price** when it reaches the
   target you set, and **Sold out** when the store says so. **On sale** lists them; **Bought** keeps what you bought.
+- **Other currencies:** an item keeps the store's real price (say €40) and shows about what it is in dollars (≈ $43),
+  using free daily rates from open.er-api.com. A currency that can't be read is shown as unknown, never guessed.
 - **Your data:** download everything as a file, or delete your account and all of it, from **Me**.
 - **Privacy:** each person's wishlist is separated by the database itself. Every wishlist query runs as a limited
   Postgres role with Row Level Security, so one person can't see another's items even if a query forgets to filter.
@@ -33,6 +35,7 @@ want it, note the size or color, mark gift ideas for people, and see when the pr
 | `netlify/lib/items.ts` | Saving, listing, editing and removing items |
 | `netlify/lib/validate.ts` | Checking every value people send, with plain-language errors |
 | `netlify/lib/links.ts` | Cleaning links and reading product details from a page |
+| `netlify/lib/currency.ts` | Reading currencies stores write (codes and symbols) and converting to dollars with daily rates |
 | `netlify/lib/safe-fetch.ts`, `images.ts` | Fetching only public addresses; keeping only real images |
 | `netlify/lib/api.ts` | The `/api` routes, grouped by who may call them |
 | `netlify/functions/api.ts` | Plugs Netlify's email, storage and request info into the API |

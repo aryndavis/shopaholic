@@ -85,7 +85,7 @@ export function parseProductPage(html: string, pageUrl?: string): ProductDetails
         const cents = toCents(node.price ?? node.lowPrice)
         if (cents !== undefined) {
           found.priceCents = cents
-          if (typeof node.priceCurrency === 'string') found.currency = node.priceCurrency.toUpperCase()
+          if (typeof node.priceCurrency === 'string') found.currency = node.priceCurrency
           if (typeof node.availability === 'string') found.inStock = /InStock|LimitedAvailability|PreOrder/i.test(node.availability)
         }
       }
@@ -102,7 +102,7 @@ export function parseProductPage(html: string, pageUrl?: string): ProductDetails
     const cents = toCents(meta('og:price:amount') ?? meta('product:price:amount'))
     if (cents !== undefined) {
       found.priceCents = cents
-      found.currency = (meta('og:price:currency') ?? meta('product:price:currency'))?.toUpperCase()
+      found.currency = meta('og:price:currency') ?? meta('product:price:currency')
     }
   }
   found.store = meta('og:site_name') ?? (pageUrl ? storeFromUrl(pageUrl) : undefined)

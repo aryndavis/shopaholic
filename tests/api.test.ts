@@ -18,6 +18,7 @@ const api = createApi({
   },
   readImage: async () => ({ body: new TextEncoder().encode('img').buffer as ArrayBuffer, contentType: 'image/png' }),
   deleteImage: async () => {},
+  fetchRates: async () => ({ USD: 1, EUR: 0.8, GBP: 0.5 }),
   waitUntil: (p) => void p,
 })
 
@@ -189,13 +190,23 @@ test('an earlier code still works after a newer one is requested', async () => {
   assert.equal((await call('/api/auth/verify', { method: 'POST', body: { email: 'two@example.com', code: first } })).status, 200)
 })
 
-test('odd currencies fall back to dollars instead of breaking the list', async () => {
+test('foreign prices keep their currency and come with a converted price', async () => {
   const cookie = await signIn('aryn@example.com')
   const { item } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/euro', title: 'Scarf', price: '40', currency: '€' } })).json()
-  assert.equal(item.currency, 'USD')
-  const page = '<script type="application/ld+json">{"@type":"Product","name":"Bag","offers":{"@type":"Offer","price":"90","priceCurrency":"eur"}}</script>'
+  assert.equal(item.currency, 'EUR')
+  assert.equal(item.priceCents, 4000)
+  assert.equal(item.homeCents, 5000, '€40 at 0.8 per dollar is $50')
+  const page = '<script type="application/ld+json">{"@type":"Product","name":"Bag","offers":{"@type":"Offer","price":"90","priceCurrency":"gbp"}}</script>'
   const { item: bag } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/bag', page } })).json()
-  assert.equal(bag.currency, 'EUR')
+  assert.equal(bag.currency, 'GBP')
+  assert.equal(bag.homeCents, 18000)
+  const { item: typed } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/pounds', title: 'Hat', price: '£25' } })).json()
+  assert.equal(typed.currency, 'GBP', 'the symbol in a typed price counts')
+  const { item: odd } = await (await call('/api/items', { method: 'POST', cookie, body: { url: 'https://shop.test/odd', title: 'Odd', price: '10', currency: 'XX' } })).json()
+  assert.equal(odd.currency, null, 'an unreadable currency is unknown, never guessed')
+  assert.equal(odd.homeCents, null)
+  const listed = (await (await call('/api/items', { cookie })).json()).items.find((i: { id: string }) => i.id === item.id)
+  assert.equal(listed.homeCents, 5000)
 })
 
 test('edits are checked: huge prices, gift fields, statuses and photo links', async () => {

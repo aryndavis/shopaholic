@@ -31,7 +31,7 @@ test('product details come from structured data, then meta tags', () => {
   const ld = `<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Product","name":"Once Upon a Time in Harlem &amp; Co","image":["/img/p.jpg"],
     "offers":{"@type":"Offer","price":"150.00","priceCurrency":"usd","availability":"https://schema.org/InStock"}}]}</script>`
   assert.deepEqual(parseProductPage(ld, 'https://posteritati.com/poster/63990'), {
-    title: 'Once Upon a Time in Harlem & Co', image: 'https://posteritati.com/img/p.jpg', priceCents: 15000, currency: 'USD', inStock: true, store: 'posteritati.com',
+    title: 'Once Upon a Time in Harlem & Co', image: 'https://posteritati.com/img/p.jpg', priceCents: 15000, currency: 'usd', inStock: true, store: 'posteritati.com',
   })
   const meta = '<title>Ignored</title><meta property="og:title" content="Big Short"><meta property="og:price:amount" content="78.00"><meta property="og:site_name" content="Babes">'
   assert.deepEqual(parseProductPage(meta), { title: 'Big Short', priceCents: 7800, store: 'Babes' })
